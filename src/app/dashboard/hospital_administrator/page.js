@@ -50,49 +50,7 @@ export default function HospitalAdministratorDashboard() {
     const { data, error } = await inventoryService.getItems()
     if (error) {
       console.error('Error loading items:', error)
-      // Fallback to mock data if database is not available
-      const mockItems = [
-        {
-          id: 'ITEM001',
-          name: 'Paracetamol 500mg',
-          description: 'Pain relief medication',
-          quantity: 500,
-          category: 'medication',
-          unit: 'tablets',
-          expiry_date: '2025-12-31',
-          supplier: 'MedSupply Co.',
-          cost_per_unit: 0.25,
-          min_threshold: 100,
-          created_at: '2024-01-15'
-        },
-        {
-          id: 'ITEM002',
-          name: 'Surgical Gloves',
-          description: 'Disposable surgical gloves',
-          quantity: 1000,
-          category: 'equipment',
-          unit: 'pairs',
-          expiry_date: '2026-06-30',
-          supplier: 'MedEquip Inc.',
-          cost_per_unit: 0.15,
-          min_threshold: 200,
-          created_at: '2024-01-10'
-        },
-        {
-          id: 'ITEM003',
-          name: 'Bandages',
-          description: 'Sterile bandages for wound care',
-          quantity: 50,
-          category: 'supplies',
-          unit: 'boxes',
-          expiry_date: '2025-08-15',
-          supplier: 'HealthSupply Ltd.',
-          cost_per_unit: 2.50,
-          min_threshold: 75,
-          created_at: '2024-01-05'
-        }
-      ]
-      setItems(mockItems)
+      setItems([])
     } else {
       setItems(data || [])
     }

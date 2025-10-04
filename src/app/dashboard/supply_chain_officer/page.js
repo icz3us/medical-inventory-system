@@ -55,48 +55,7 @@ export default function SupplyChainOfficerDashboard() {
     const { data, error } = await inventoryService.getItems()
     if (error) {
       console.error('Error loading items:', error)
-      // Fallback to mock data
-      setItems([
-        {
-          id: 'ITEM001',
-          name: 'Paracetamol 500mg',
-          description: 'Pain relief medication',
-          quantity: 500,
-          category: 'medication',
-          unit: 'tablets',
-          expiry_date: '2025-12-31',
-          supplier: 'MedSupply Co.',
-          cost_per_unit: 0.25,
-          min_threshold: 100,
-          created_at: '2024-01-15'
-        },
-        {
-          id: 'ITEM002',
-          name: 'Surgical Gloves',
-          description: 'Disposable surgical gloves',
-          quantity: 1000,
-          category: 'equipment',
-          unit: 'pairs',
-          expiry_date: '2026-06-30',
-          supplier: 'MedEquip Inc.',
-          cost_per_unit: 0.15,
-          min_threshold: 200,
-          created_at: '2024-01-10'
-        },
-        {
-          id: 'ITEM003',
-          name: 'Bandages',
-          description: 'Sterile bandages for wound care',
-          quantity: 50,
-          category: 'supplies',
-          unit: 'boxes',
-          expiry_date: '2025-08-15',
-          supplier: 'HealthSupply Ltd.',
-          cost_per_unit: 2.50,
-          min_threshold: 75,
-          created_at: '2024-01-05'
-        }
-      ])
+      setItems([])
     } else {
       setItems(data || [])
     }
@@ -106,41 +65,32 @@ export default function SupplyChainOfficerDashboard() {
     const { data, error } = await requestService.getRequests()
     if (error) {
       console.error('Error loading requests:', error)
-      // Fallback to mock data
-      setRequests([
-        {
-          id: 'REQ001',
-          item_id: 'ITEM001',
-          requester_name: 'Dr. Robert Lee',
-          quantity_requested: 50,
-          status: 'pending',
-          request_date: '2024-01-20',
-          department: 'pharmacy',
-          item_name: 'Paracetamol 500mg'
-        },
-        {
-          id: 'REQ002',
-          item_id: 'ITEM002',
-          requester_name: 'Nurse Jane Doe',
-          quantity_requested: 100,
-          status: 'approved',
-          request_date: '2024-01-19',
-          department: 'emergency',
-          item_name: 'Surgical Gloves'
-        },
-        {
-          id: 'REQ003',
-          item_id: 'ITEM003',
-          requester_name: 'Dr. Maria Rodriguez',
-          quantity_requested: 25,
-          status: 'pending',
-          request_date: '2024-01-21',
-          department: 'surgery',
-          item_name: 'Bandages'
-        }
-      ])
+      setRequests([])
     } else {
-      setRequests(data || [])
+      // Process the data to ensure it has the required fields
+      const processedRequests = (data || []).map(request => {
+        // If the data comes from Supabase with joins, extract the nested data
+        if (request.inventory_items && typeof request.inventory_items === 'object') {
+          request.item_name = request.inventory_items.name
+        }
+        if (request.users && typeof request.users === 'object') {
+          request.requester_name = request.users.name
+        }
+        
+        // Ensure required fields exist
+        return {
+          id: request.id,
+          item_id: request.item_id,
+          item_name: request.item_name || `Item ${request.item_id}`,
+          requester_name: request.requester_name || `User ${request.requester_id}`,
+          quantity_requested: request.quantity_requested,
+          status: request.status,
+          request_date: request.request_date,
+          department: request.department || 'Unknown',
+          ...request
+        }
+      })
+      setRequests(processedRequests)
     }
   }
 
