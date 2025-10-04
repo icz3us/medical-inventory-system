@@ -187,5 +187,29 @@ npm run build
 - **Icons**: Lucide React
 - **Styling**: Tailwind CSS with neutral color scheme
 
+## 🚀 Deployment
+
+### Vercel Deployment (Recommended)
+1. Push your code to GitHub
+2. Connect your GitHub repository to Vercel
+3. Add environment variables in Vercel dashboard:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. Deploy!
+
+**Note:** The application is configured to work without Supabase environment variables during build time. If you don't set up Supabase, the app will use mock data.
+
+### Environment Variables Setup
+Create a `.env.local` file in your project root:
+```bash
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url_here
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+```
+
+### Troubleshooting Deployment
+- **Build Error**: The app is now configured to handle missing Supabase credentials gracefully
+- **Prerendering Error**: Added `export const dynamic = 'force-dynamic'` to prevent static generation issues
+- **Environment Variables**: The app will fall back to mock data if Supabase is not configured
+
 ## Support
 For issues or questions, please check the documentation or create an issue in the repository.

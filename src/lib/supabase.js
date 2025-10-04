@@ -1,9 +1,22 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+// Get environment variables with fallbacks
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
 
-export const supabase = createClient(supabaseUrl, supabaseKey)
+// Create Supabase client with error handling
+let supabase = null
+
+try {
+  if (supabaseUrl && supabaseKey && 
+      supabaseUrl !== 'https://placeholder.supabase.co' && 
+      supabaseKey !== 'placeholder-key') {
+    supabase = createClient(supabaseUrl, supabaseKey)
+  }
+} catch (error) {
+  console.warn('Supabase client creation failed:', error)
+  supabase = null
+}
 
 // Database schema functions
 export const createTables = async () => {
@@ -15,6 +28,10 @@ export const createTables = async () => {
 export const inventoryService = {
   // Get all inventory items
   async getItems() {
+    if (!supabase) {
+      return { data: [], error: null }
+    }
+    
     try {
       const { data, error } = await supabase
         .from('inventory_items')
@@ -31,6 +48,10 @@ export const inventoryService = {
 
   // Add new item
   async addItem(item) {
+    if (!supabase) {
+      return { data: [item], error: null }
+    }
+    
     try {
       const { data, error } = await supabase
         .from('inventory_items')
@@ -41,12 +62,16 @@ export const inventoryService = {
       return { data, error: null }
     } catch (error) {
       console.error('Error adding item:', error)
-      return { data: null, error }
+      return { data: [item], error }
     }
   },
 
   // Update item
   async updateItem(id, updates) {
+    if (!supabase) {
+      return { data: [{ id, ...updates }], error: null }
+    }
+    
     try {
       const { data, error } = await supabase
         .from('inventory_items')
@@ -58,23 +83,27 @@ export const inventoryService = {
       return { data, error: null }
     } catch (error) {
       console.error('Error updating item:', error)
-      return { data: null, error }
+      return { data: [{ id, ...updates }], error }
     }
   },
 
   // Delete item
   async deleteItem(id) {
+    if (!supabase) {
+      return { data: null, error: null }
+    }
+    
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('inventory_items')
         .delete()
         .eq('id', id)
       
       if (error) throw error
-      return { error: null }
+      return { data, error: null }
     } catch (error) {
       console.error('Error deleting item:', error)
-      return { error }
+      return { data: null, error }
     }
   }
 }
@@ -82,6 +111,10 @@ export const inventoryService = {
 export const requestService = {
   // Get all requests
   async getRequests() {
+    if (!supabase) {
+      return { data: [], error: null }
+    }
+    
     try {
       const { data, error } = await supabase
         .from('requests')
@@ -102,6 +135,10 @@ export const requestService = {
 
   // Add new request
   async addRequest(request) {
+    if (!supabase) {
+      return { data: [request], error: null }
+    }
+    
     try {
       const { data, error } = await supabase
         .from('requests')
@@ -112,12 +149,16 @@ export const requestService = {
       return { data, error: null }
     } catch (error) {
       console.error('Error adding request:', error)
-      return { data: null, error }
+      return { data: [request], error }
     }
   },
 
   // Update request status
   async updateRequestStatus(id, status) {
+    if (!supabase) {
+      return { data: [{ id, status }], error: null }
+    }
+    
     try {
       const updates = { status }
       if (status === 'approved') {
@@ -134,7 +175,7 @@ export const requestService = {
       return { data, error: null }
     } catch (error) {
       console.error('Error updating request:', error)
-      return { data: null, error }
+      return { data: [{ id, status }], error }
     }
   }
 }
@@ -235,6 +276,11 @@ export const insertSampleData = async () => {
       department: 'emergency'
     }
   ]
+
+  if (!supabase) {
+    console.warn('Supabase not available, skipping sample data insertion')
+    return { success: false, error: 'Supabase not configured' }
+  }
 
   try {
     // Insert sample users

@@ -5,6 +5,9 @@ import { useRouter, useParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { LogOut, Home } from 'lucide-react'
 
+// Force dynamic rendering to prevent prerendering issues
+export const dynamic = 'force-dynamic'
+
 export default function DashboardLayout({ children }) {
   const [user, setUser] = useState(null)
   const router = useRouter()
