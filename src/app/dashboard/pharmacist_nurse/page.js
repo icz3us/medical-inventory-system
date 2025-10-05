@@ -20,8 +20,10 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  Search
+  Search,
+  ArrowLeft
 } from 'lucide-react'
+import Link from 'next/link'
 
 export default function PharmacistNurseDashboard() {
   const [items, setItems] = useState([])
@@ -29,6 +31,7 @@ export default function PharmacistNurseDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false)
   const [requestForm, setRequestForm] = useState({
     quantity: '',
     department: '',
@@ -107,6 +110,14 @@ export default function PharmacistNurseDashboard() {
     setIsRequestDialogOpen(true)
   }
 
+  const handleSubmitRequestClick = () => {
+    if (!requestForm.quantity || !requestForm.department || !requestForm.reason) {
+      alert('Please fill in all required fields')
+      return
+    }
+    setIsConfirmDialogOpen(true)
+  }
+
   const handleSubmitRequest = async () => {
     if (!requestForm.quantity || !requestForm.department || !requestForm.reason) return
 
@@ -152,6 +163,7 @@ export default function PharmacistNurseDashboard() {
       
       setMyRequests([displayRequest, ...myRequests])
       setIsRequestDialogOpen(false)
+      setIsConfirmDialogOpen(false)
       setSelectedItem(null)
       setRequestForm({
         quantity: '',
@@ -211,17 +223,35 @@ export default function PharmacistNurseDashboard() {
   return (
     <div className="space-y-8">
       {/* Dashboard Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 mb-2">Pharmacist / Nurse Dashboard</h1>
-            <p className="text-slate-600 text-lg">Request supplies and manage medical inventory for patient care</p>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center justify-between lg:justify-start lg:space-x-4 w-full lg:w-auto">
+            {/* Back to Role Selection Button */}
+            <Link href="/" className="lg:flex-shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center space-x-2">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to Role Selection</span>
+              </Button>
+            </Link>
+            {/* Title Section - Centered on mobile, left on desktop */}
+            <div className="text-center lg:text-left lg:flex-1 lg:ml-4">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Pharmacist / Nurse Dashboard</h1>
+              <p className="text-slate-600 text-sm sm:text-lg">Request supplies and manage medical inventory for patient care</p>
+            </div>
           </div>
-          <div className="flex items-center space-x-4">
+          {/* Stats on right - hidden on mobile, shown on desktop */}
+          <div className="hidden lg:flex items-center space-x-4 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm text-slate-500">My Pending Requests</p>
               <p className="text-2xl font-bold text-yellow-600">{pendingRequests}</p>
             </div>
+          </div>
+        </div>
+        {/* Mobile Stats */}
+        <div className="lg:hidden mt-4 pt-4 border-t border-slate-200">
+          <div className="text-center">
+            <p className="text-sm text-slate-500">My Pending Requests</p>
+            <p className="text-xl font-bold text-yellow-600">{pendingRequests}</p>
           </div>
         </div>
       </div>
@@ -444,10 +474,67 @@ export default function PharmacistNurseDashboard() {
               />
             </div>
             
-            <Button onClick={handleSubmitRequest} className="w-full">
+            <Button onClick={handleSubmitRequestClick} className="w-full">
               Submit Request
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation Modal */}
+      <Dialog open={isConfirmDialogOpen} onOpenChange={setIsConfirmDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Request Submission</DialogTitle>
+            <DialogDescription>
+              Please review your request details before submitting to the supply chain officer.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedItem && (
+            <div className="space-y-4">
+              <div className="bg-slate-50 p-4 rounded-lg">
+                <h4 className="font-medium mb-2">Request Details:</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Item:</span>
+                    <span className="font-medium">{selectedItem.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Quantity:</span>
+                    <span className="font-medium text-blue-600">{requestForm.quantity}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Department:</span>
+                    <span className="font-medium">{requestForm.department}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Reason:</span>
+                    <span className="font-medium">{requestForm.reason}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Available Stock:</span>
+                    <span className="font-medium">{selectedItem.quantity} {selectedItem.unit}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex space-x-2">
+                <Button
+                  onClick={() => setIsConfirmDialogOpen(false)}
+                  variant="outline"
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmitRequest}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                >
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  Submit Request
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

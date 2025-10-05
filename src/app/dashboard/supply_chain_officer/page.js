@@ -21,8 +21,11 @@ import {
   AlertTriangle,
   ShoppingCart,
   CheckCircle,
-  Clock
+  Clock,
+  ArrowLeft,
+  Search
 } from 'lucide-react'
+import Link from 'next/link'
 
 export default function SupplyChainOfficerDashboard() {
   const [items, setItems] = useState([])
@@ -30,6 +33,11 @@ export default function SupplyChainOfficerDashboard() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false)
+  const [requestToApprove, setRequestToApprove] = useState(null)
+  const [isAddConfirmDialogOpen, setIsAddConfirmDialogOpen] = useState(false)
+  const [itemSearchTerm, setItemSearchTerm] = useState('')
+  const [requestSearchTerm, setRequestSearchTerm] = useState('')
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -95,6 +103,14 @@ export default function SupplyChainOfficerDashboard() {
   }
 
 
+  const handleAddItemClick = () => {
+    if (!formData.name || !formData.description || !formData.quantity) {
+      alert('Please fill in all required fields')
+      return
+    }
+    setIsAddConfirmDialogOpen(true)
+  }
+
   const handleAddItem = async () => {
     if (!formData.name || !formData.description || !formData.quantity) return
 
@@ -137,6 +153,7 @@ export default function SupplyChainOfficerDashboard() {
         min_threshold: ''
       })
       setIsAddDialogOpen(false)
+      setIsAddConfirmDialogOpen(false)
       
       alert('Item added successfully!')
     } catch (error) {
@@ -192,24 +209,67 @@ export default function SupplyChainOfficerDashboard() {
     })
   }
 
-  const handleApproveRequest = async (requestId) => {
+  const handleApproveRequestClick = (requestId) => {
+    const request = requests.find(req => req.id === requestId)
+    setRequestToApprove(request)
+    setIsConfirmDialogOpen(true)
+  }
+
+  const handleApproveRequest = async () => {
+    if (!requestToApprove) return
     try {
-      const { error } = await requestService.updateRequestStatus(requestId, 'approved')
+      // Find the corresponding item
+      const item = items.find(item => item.id === requestToApprove.item_id)
+      if (!item) {
+        alert('Item not found in inventory.')
+        return
+      }
+
+      // Check if there's enough quantity in stock
+      if (item.quantity < requestToApprove.quantity_requested) {
+        alert(`Insufficient stock! Available: ${item.quantity}, Requested: ${requestToApprove.quantity_requested}`)
+        return
+      }
+
+      // Update request status
+      const { error: requestError } = await requestService.updateRequestStatus(requestToApprove.id, 'approved')
       
-      if (error) {
-        console.error('Error approving request:', error)
+      if (requestError) {
+        console.error('Error approving request:', requestError)
         alert('Failed to approve request. Please try again.')
         return
       }
 
-      // Update local state
+      // Deduct quantity from inventory
+      const newQuantity = item.quantity - requestToApprove.quantity_requested
+      const { error: inventoryError } = await inventoryService.updateItem(item.id, {
+        quantity: newQuantity
+      })
+
+      if (inventoryError) {
+        console.error('Error updating inventory:', inventoryError)
+        alert('Request approved but failed to update inventory. Please update manually.')
+      }
+
+      // Update local state for requests
       setRequests(requests.map(req =>
-        req.id === requestId
+        req.id === requestToApprove.id
           ? { ...req, status: 'approved' }
           : req
       ))
+
+      // Update local state for items
+      setItems(items.map(item =>
+        item.id === requestToApprove.item_id
+          ? { ...item, quantity: newQuantity }
+          : item
+      ))
+
+      // Close modal and reset state
+      setIsConfirmDialogOpen(false)
+      setRequestToApprove(null)
       
-      alert('Request approved successfully!')
+      alert(`Request approved successfully! ${requestToApprove.quantity_requested} ${item.unit} deducted from inventory.`)
     } catch (error) {
       console.error('Error approving request:', error)
       alert('Failed to approve request. Please try again.')
@@ -269,20 +329,65 @@ export default function SupplyChainOfficerDashboard() {
   const pendingRequests = requests.filter(req => req.status === 'pending').length
   const totalValue = items.reduce((sum, item) => sum + (item.quantity * item.cost_per_unit), 0)
 
+  // Filter items based on search term
+  const filteredItems = items.filter(item => 
+    item.name.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
+    item.description.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
+    item.category.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
+    item.id.toLowerCase().includes(itemSearchTerm.toLowerCase())
+  )
+
+  // Filter requests based on search term
+  const filteredPendingRequests = requests.filter(req => 
+    req.status === 'pending' && (
+      req.item_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.requester_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.department.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.id.toLowerCase().includes(requestSearchTerm.toLowerCase())
+    )
+  )
+
+  const filteredApprovedRequests = requests.filter(req => 
+    req.status === 'approved' && (
+      req.item_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.requester_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.department.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
+      req.id.toLowerCase().includes(requestSearchTerm.toLowerCase())
+    )
+  )
+
   return (
     <div className="space-y-8">
       {/* Dashboard Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 mb-2">Supply Chain Officer Dashboard</h1>
-            <p className="text-slate-600 text-lg">Manage procurement, inventory levels, and supply requests</p>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center justify-between lg:justify-start lg:space-x-4 w-full lg:w-auto">
+            {/* Back to Role Selection Button */}
+            <Link href="/" className="lg:flex-shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center space-x-2">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to Role Selection</span>
+              </Button>
+            </Link>
+            {/* Title Section - Centered on mobile, left on desktop */}
+            <div className="text-center lg:text-left lg:flex-1 lg:ml-4">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Supply Chain Officer Dashboard</h1>
+              <p className="text-slate-600 text-sm sm:text-lg">Manage procurement, inventory levels, and supply requests</p>
+            </div>
           </div>
-          <div className="flex items-center space-x-4">
+          {/* Stats on right - hidden on mobile, shown on desktop */}
+          <div className="hidden lg:flex items-center space-x-4 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm text-slate-500">Pending Requests</p>
               <p className="text-2xl font-bold text-yellow-600">{pendingRequests}</p>
             </div>
+          </div>
+        </div>
+        {/* Mobile Stats */}
+        <div className="lg:hidden mt-4 pt-4 border-t border-slate-200">
+          <div className="text-center">
+            <p className="text-sm text-slate-500">Pending Requests</p>
+            <p className="text-xl font-bold text-yellow-600">{pendingRequests}</p>
           </div>
         </div>
       </div>
@@ -462,7 +567,7 @@ export default function SupplyChainOfficerDashboard() {
                   placeholder="Supplier name"
                 />
               </div>
-              <Button onClick={handleAddItem} className="w-full">
+              <Button onClick={handleAddItemClick} className="w-full">
                 Add Item
               </Button>
             </div>
@@ -470,13 +575,73 @@ export default function SupplyChainOfficerDashboard() {
         </Dialog>
       </div>
 
+      {/* Search Bars */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Request Search */}
+        <Card className="w-full shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-2">
+              <Search className="h-5 w-5 text-slate-400" />
+              <Input
+                placeholder="Search requests by item, requester, department, or ID..."
+                value={requestSearchTerm}
+                onChange={(e) => setRequestSearchTerm(e.target.value)}
+                className="flex-1"
+              />
+              {requestSearchTerm && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setRequestSearchTerm('')}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Item Search */}
+        <Card className="w-full shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-2">
+              <Search className="h-5 w-5 text-slate-400" />
+              <Input
+                placeholder="Search items by name, description, category, or ID..."
+                value={itemSearchTerm}
+                onChange={(e) => setItemSearchTerm(e.target.value)}
+                className="flex-1"
+              />
+              {itemSearchTerm && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setItemSearchTerm('')}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Pending Requests */}
       <Card className="w-full shadow-sm">
         <CardHeader className="pb-4 px-6 pt-6">
-          <CardTitle className="text-xl">Pending Requests</CardTitle>
-          <CardDescription>
-            Review and approve supply requests from staff
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle className="text-xl">Pending Requests</CardTitle>
+              <CardDescription>
+                Review and approve supply requests from staff
+                {requestSearchTerm && (
+                  <span className="ml-2 text-blue-600">
+                    ({filteredPendingRequests.length} of {requests.filter(req => req.status === 'pending').length} requests)
+                  </span>
+                )}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <Table>
@@ -486,32 +651,66 @@ export default function SupplyChainOfficerDashboard() {
                 <TableHead>Item</TableHead>
                 <TableHead>Requester</TableHead>
                 <TableHead>Department</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Quantity Requested</TableHead>
+                <TableHead>Stock Available</TableHead>
+                <TableHead>Stock Status</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {requests.filter(req => req.status === 'pending').map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell className="font-medium">{request.id}</TableCell>
-                  <TableCell>{request.item_name}</TableCell>
-                  <TableCell>{request.requester_name}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{request.department}</Badge>
-                  </TableCell>
-                  <TableCell>{request.quantity_requested}</TableCell>
-                  <TableCell>
-                    <Badge className={getRequestStatusColor(request.status)}>
-                      {request.status}
-                    </Badge>
-                  </TableCell>
+              {filteredPendingRequests.map((request) => {
+                const item = items.find(item => item.id === request.item_id)
+                const stockAvailable = item ? item.quantity : 0
+                const hasEnoughStock = stockAvailable >= request.quantity_requested
+                
+                return (
+                  <TableRow key={request.id}>
+                    <TableCell className="font-medium">{request.id}</TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{request.item_name}</div>
+                        <div className="text-sm text-muted-foreground">{request.item_id}</div>
+                      </div>
+                    </TableCell>
+                    <TableCell>{request.requester_name}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{request.department}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="max-w-xs">
+                        <div className="text-sm text-slate-600 truncate" title={request.reason || 'No description provided'}>
+                          {request.reason || 'No description provided'}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-center">
+                        <div className="font-medium">{request.quantity_requested}</div>
+                        <div className="text-sm text-muted-foreground">{item?.unit || 'units'}</div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-center">
+                        <div className={`font-medium ${hasEnoughStock ? 'text-green-600' : 'text-red-600'}`}>
+                          {stockAvailable}
+                        </div>
+                        <div className="text-sm text-muted-foreground">available</div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={hasEnoughStock ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
+                        {hasEnoughStock ? 'Sufficient' : 'Low Stock'}
+                      </Badge>
+                    </TableCell>
                   <TableCell>
                     <div className="flex space-x-2">
                       <Button
                         size="sm"
-                        onClick={() => handleApproveRequest(request.id)}
-                        className="bg-green-600 hover:bg-green-700"
+                        onClick={() => handleApproveRequestClick(request.id)}
+                        disabled={!hasEnoughStock}
+                        className={`${hasEnoughStock ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-400 cursor-not-allowed'}`}
+                        title={!hasEnoughStock ? `Insufficient stock. Available: ${stockAvailable}, Requested: ${request.quantity_requested}` : ''}
                       >
                         <CheckCircle className="h-4 w-4 mr-1" />
                         Approve
@@ -527,7 +726,8 @@ export default function SupplyChainOfficerDashboard() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                )
+              })}
             </TableBody>
           </Table>
         </CardContent>
@@ -536,10 +736,19 @@ export default function SupplyChainOfficerDashboard() {
       {/* Inventory Items */}
       <Card className="w-full shadow-sm">
         <CardHeader className="pb-4 px-6 pt-6">
-          <CardTitle className="text-xl">Inventory Items</CardTitle>
-          <CardDescription>
-            Manage inventory levels and thresholds
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle className="text-xl">Inventory Items</CardTitle>
+              <CardDescription>
+                Manage inventory levels and thresholds
+                {itemSearchTerm && (
+                  <span className="ml-2 text-blue-600">
+                    ({filteredItems.length} of {totalItems} items)
+                  </span>
+                )}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <Table>
@@ -556,7 +765,7 @@ export default function SupplyChainOfficerDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => {
+              {filteredItems.map((item) => {
                 const stockStatus = getStockStatus(item.quantity, item.min_threshold)
                 return (
                   <TableRow key={item.id}>
@@ -594,6 +803,82 @@ export default function SupplyChainOfficerDashboard() {
               })}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      {/* Approved Requests */}
+      <Card className="w-full shadow-sm">
+        <CardHeader className="pb-4 px-6 pt-6">
+          <CardTitle className="text-xl">Approved Requests</CardTitle>
+          <CardDescription>
+            Recently approved supply requests from staff
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-6 pb-6">
+          {requests.filter(req => req.status === 'approved').length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <CheckCircle className="h-12 w-12 mx-auto mb-4 text-green-500" />
+              <p>No approved requests yet</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+              <TableRow>
+                <TableHead>Request ID</TableHead>
+                <TableHead>Item</TableHead>
+                <TableHead>Requester</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Quantity Approved</TableHead>
+                <TableHead>Approved Date</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredApprovedRequests.map((request) => {
+                  const item = items.find(item => item.id === request.item_id)
+                  
+                  return (
+                    <TableRow key={request.id}>
+                      <TableCell className="font-medium">{request.id}</TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{request.item_name}</div>
+                          <div className="text-sm text-muted-foreground">{request.item_id}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{request.requester_name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{request.department}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="max-w-xs">
+                          <div className="text-sm text-slate-600 truncate" title={request.reason || 'No description provided'}>
+                            {request.reason || 'No description provided'}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-center">
+                          <div className="font-medium text-green-600">{request.quantity_requested}</div>
+                          <div className="text-sm text-muted-foreground">{item?.unit || 'units'}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {request.approved_date ? new Date(request.approved_date).toLocaleDateString() : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className="bg-green-100 text-green-800">
+                          <CheckCircle className="h-3 w-3 mr-1" />
+                          Approved
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
@@ -701,6 +986,141 @@ export default function SupplyChainOfficerDashboard() {
             <Button onClick={handleUpdateItem} className="w-full">
               Update Item
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation Modal */}
+      <Dialog open={isConfirmDialogOpen} onOpenChange={setIsConfirmDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Approval</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to approve this request? This action will deduct the requested quantity from inventory.
+            </DialogDescription>
+          </DialogHeader>
+          {requestToApprove && (
+            <div className="space-y-4">
+              <div className="bg-slate-50 p-4 rounded-lg">
+                <h4 className="font-medium mb-2">Request Details:</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Item:</span>
+                    <span className="font-medium">{requestToApprove.item_name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Requester:</span>
+                    <span className="font-medium">{requestToApprove.requester_name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Department:</span>
+                    <span className="font-medium">{requestToApprove.department}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Quantity Requested:</span>
+                    <span className="font-medium text-green-600">{requestToApprove.quantity_requested}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Current Stock:</span>
+                    <span className="font-medium">
+                      {items.find(item => item.id === requestToApprove.item_id)?.quantity || 'N/A'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">After Approval:</span>
+                    <span className="font-medium text-blue-600">
+                      {(items.find(item => item.id === requestToApprove.item_id)?.quantity || 0) - requestToApprove.quantity_requested}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex space-x-2">
+                <Button
+                  onClick={() => {
+                    setIsConfirmDialogOpen(false)
+                    setRequestToApprove(null)
+                  }}
+                  variant="outline"
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleApproveRequest}
+                  className="flex-1 bg-green-600 hover:bg-green-700"
+                >
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Approve Request
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Item Confirmation Modal */}
+      <Dialog open={isAddConfirmDialogOpen} onOpenChange={setIsAddConfirmDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Add Item</DialogTitle>
+            <DialogDescription>
+              Please review the item details before adding to the inventory.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="bg-slate-50 p-4 rounded-lg">
+              <h4 className="font-medium mb-2">Item Details:</h4>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Name:</span>
+                  <span className="font-medium">{formData.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Description:</span>
+                  <span className="font-medium">{formData.description}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Quantity:</span>
+                  <span className="font-medium text-blue-600">{formData.quantity}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Unit:</span>
+                  <span className="font-medium">{formData.unit}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Category:</span>
+                  <span className="font-medium">{formData.category}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Supplier:</span>
+                  <span className="font-medium">{formData.supplier || 'N/A'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Cost per Unit:</span>
+                  <span className="font-medium">${formData.cost_per_unit || '0.00'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Min Threshold:</span>
+                  <span className="font-medium">{formData.min_threshold || '0'}</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex space-x-2">
+              <Button
+                onClick={() => setIsAddConfirmDialogOpen(false)}
+                variant="outline"
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleAddItem}
+                className="flex-1 bg-green-600 hover:bg-green-700"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Item
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
