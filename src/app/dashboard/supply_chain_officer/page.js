@@ -21,8 +21,10 @@ import {
   AlertTriangle,
   ShoppingCart,
   CheckCircle,
-  Clock
+  Clock,
+  ArrowLeft
 } from 'lucide-react'
+import Link from 'next/link'
 
 export default function SupplyChainOfficerDashboard() {
   const [items, setItems] = useState([])
@@ -93,7 +95,6 @@ export default function SupplyChainOfficerDashboard() {
       setRequests(processedRequests)
     }
   }
-
 
   const handleAddItem = async () => {
     if (!formData.name || !formData.description || !formData.quantity) return
@@ -272,23 +273,41 @@ export default function SupplyChainOfficerDashboard() {
   return (
     <div className="space-y-8">
       {/* Dashboard Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 mb-2">Supply Chain Officer Dashboard</h1>
-            <p className="text-slate-600 text-lg">Manage procurement, inventory levels, and supply requests</p>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center justify-between lg:justify-start lg:space-x-4 w-full lg:w-auto">
+            {/* Back to Role Selection Button */}
+            <Link href="/" className="lg:flex-shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center space-x-2">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to Role Selection</span>
+              </Button>
+            </Link>
+            {/* Title Section - Centered */}
+            <div className="text-center flex-1">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Supply Chain Officer Dashboard</h1>
+              <p className="text-slate-600 text-sm sm:text-lg">Manage procurement, inventory levels, and supply requests</p>
+            </div>
           </div>
-          <div className="flex items-center space-x-4">
+          {/* Stats on right - hidden on mobile, shown on desktop */}
+          <div className="hidden lg:flex items-center space-x-4 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm text-slate-500">Pending Requests</p>
               <p className="text-2xl font-bold text-yellow-600">{pendingRequests}</p>
             </div>
           </div>
         </div>
+        {/* Mobile Stats */}
+        <div className="lg:hidden mt-4 pt-4 border-t border-slate-200">
+          <div className="text-center">
+            <p className="text-sm text-slate-500">Pending Requests</p>
+            <p className="text-xl font-bold text-yellow-600">{pendingRequests}</p>
+          </div>
+        </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Items</CardTitle>
@@ -354,11 +373,11 @@ export default function SupplyChainOfficerDashboard() {
       )}
 
       {/* Actions */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Supply Chain Management</h2>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-xl sm:text-2xl font-bold">Supply Chain Management</h2>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="flex items-center space-x-2">
+            <Button className="flex items-center space-x-2 w-full sm:w-auto">
               <Plus className="h-4 w-4" />
               <span>Add Item</span>
             </Button>
@@ -389,7 +408,7 @@ export default function SupplyChainOfficerDashboard() {
                   placeholder="Item description"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="quantity">Quantity</Label>
                   <Input
@@ -411,7 +430,7 @@ export default function SupplyChainOfficerDashboard() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="unit">Unit</Label>
                   <Input
@@ -431,7 +450,7 @@ export default function SupplyChainOfficerDashboard() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="expiry_date">Expiry Date</Label>
                   <Input
@@ -472,128 +491,133 @@ export default function SupplyChainOfficerDashboard() {
 
       {/* Pending Requests */}
       <Card className="w-full shadow-sm">
-        <CardHeader className="pb-4 px-6 pt-6">
+        <CardHeader className="pb-4 px-4 sm:px-6 pt-6">
           <CardTitle className="text-xl">Pending Requests</CardTitle>
           <CardDescription>
             Review and approve supply requests from staff
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Request ID</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Requester</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {requests.filter(req => req.status === 'pending').map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell className="font-medium">{request.id}</TableCell>
-                  <TableCell>{request.item_name}</TableCell>
-                  <TableCell>{request.requester_name}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{request.department}</Badge>
-                  </TableCell>
-                  <TableCell>{request.quantity_requested}</TableCell>
-                  <TableCell>
-                    <Badge className={getRequestStatusColor(request.status)}>
-                      {request.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex space-x-2">
-                      <Button
-                        size="sm"
-                        onClick={() => handleApproveRequest(request.id)}
-                        className="bg-green-600 hover:bg-green-700"
-                      >
-                        <CheckCircle className="h-4 w-4 mr-1" />
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleRejectRequest(request.id)}
-                        className="text-red-600 hover:text-red-700"
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  </TableCell>
+        <CardContent className="px-0 sm:px-6 pb-6">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">Request ID</TableHead>
+                  <TableHead className="px-4">Item</TableHead>
+                  <TableHead className="px-4">Requester</TableHead>
+                  <TableHead className="px-4">Department</TableHead>
+                  <TableHead className="px-4">Quantity</TableHead>
+                  <TableHead className="px-4">Status</TableHead>
+                  <TableHead className="px-4">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {requests.filter(req => req.status === 'pending').map((request) => (
+                  <TableRow key={request.id}>
+                    <TableCell className="font-medium px-4">{request.id}</TableCell>
+                    <TableCell className="px-4">{request.item_name}</TableCell>
+                    <TableCell className="px-4">{request.requester_name}</TableCell>
+                    <TableCell className="px-4">
+                      <Badge variant="outline">{request.department}</Badge>
+                    </TableCell>
+                    <TableCell className="px-4">{request.quantity_requested}</TableCell>
+                    <TableCell className="px-4">
+                      <Badge className={getRequestStatusColor(request.status)}>
+                        {request.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-4">
+                      <div className="flex space-x-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleApproveRequest(request.id)}
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          <CheckCircle className="h-4 w-4 mr-1" />
+                          <span className="hidden sm:inline">Approve</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRejectRequest(request.id)}
+                          className="text-red-600 hover:text-red-700"
+                        >
+                          <span className="hidden sm:inline">Reject</span>
+                          <span className="sm:hidden">X</span>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
       {/* Inventory Items */}
       <Card className="w-full shadow-sm">
-        <CardHeader className="pb-4 px-6 pt-6">
+        <CardHeader className="pb-4 px-4 sm:px-6 pt-6">
           <CardTitle className="text-xl">Inventory Items</CardTitle>
           <CardDescription>
             Manage inventory levels and thresholds
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Threshold</TableHead>
-                <TableHead>Stock Status</TableHead>
-                <TableHead>Supplier</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => {
-                const stockStatus = getStockStatus(item.quantity, item.min_threshold)
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.id}</TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{item.name}</div>
-                        <div className="text-sm text-muted-foreground">{item.description}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={getCategoryColor(item.category)}>
-                        {item.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{item.min_threshold}</TableCell>
-                    <TableCell>
-                      <Badge className={stockStatus.color}>
-                        {stockStatus.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{item.supplier}</TableCell>
-                    <TableCell>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEditItem(item)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+        <CardContent className="px-0 sm:px-6 pb-6">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">ID</TableHead>
+                  <TableHead className="px-4">Name</TableHead>
+                  <TableHead className="px-4">Category</TableHead>
+                  <TableHead className="px-4">Quantity</TableHead>
+                  <TableHead className="px-4">Threshold</TableHead>
+                  <TableHead className="px-4">Stock Status</TableHead>
+                  <TableHead className="px-4">Supplier</TableHead>
+                  <TableHead className="px-4">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  const stockStatus = getStockStatus(item.quantity, item.min_threshold)
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium px-4">{item.id}</TableCell>
+                      <TableCell className="px-4">
+                        <div>
+                          <div className="font-medium">{item.name}</div>
+                          <div className="text-sm text-muted-foreground">{item.description}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={getCategoryColor(item.category)}>
+                          {item.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">{item.quantity}</TableCell>
+                      <TableCell className="px-4">{item.min_threshold}</TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={stockStatus.color}>
+                          {stockStatus.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">{item.supplier}</TableCell>
+                      <TableCell className="px-4">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditItem(item)}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
@@ -625,7 +649,7 @@ export default function SupplyChainOfficerDashboard() {
                 placeholder="Item description"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-quantity">Quantity</Label>
                 <Input
@@ -647,7 +671,7 @@ export default function SupplyChainOfficerDashboard() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-unit">Unit</Label>
                 <Input
@@ -667,7 +691,7 @@ export default function SupplyChainOfficerDashboard() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-expiry_date">Expiry Date</Label>
                 <Input
