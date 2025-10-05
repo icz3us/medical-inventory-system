@@ -20,8 +20,10 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  Search
+  Search,
+  ArrowLeft
 } from 'lucide-react'
+import Link from 'next/link'
 
 export default function PharmacistNurseDashboard() {
   const [items, setItems] = useState([])
@@ -95,7 +97,6 @@ export default function PharmacistNurseDashboard() {
       setMyRequests(userRequests)
     }
   }
-
 
   const handleRequestItem = (item) => {
     setSelectedItem(item)
@@ -211,23 +212,41 @@ export default function PharmacistNurseDashboard() {
   return (
     <div className="space-y-8">
       {/* Dashboard Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 mb-2">Pharmacist / Nurse Dashboard</h1>
-            <p className="text-slate-600 text-lg">Request supplies and manage medical inventory for patient care</p>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center justify-between lg:justify-start lg:space-x-4 w-full lg:w-auto">
+            {/* Back to Role Selection Button */}
+            <Link href="/" className="lg:flex-shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center space-x-2">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to Role Selection</span>
+              </Button>
+            </Link>
+            {/* Title Section - Centered on mobile, left on desktop */}
+            <div className="text-center lg:text-left lg:flex-1 lg:ml-4">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Pharmacist / Nurse Dashboard</h1>
+              <p className="text-slate-600 text-sm sm:text-lg">Request supplies and manage medical inventory for patient care</p>
+            </div>
           </div>
-          <div className="flex items-center space-x-4">
+          {/* Stats on right - hidden on mobile, shown on desktop */}
+          <div className="hidden lg:flex items-center space-x-4 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm text-slate-500">My Pending Requests</p>
               <p className="text-2xl font-bold text-yellow-600">{pendingRequests}</p>
             </div>
           </div>
         </div>
+        {/* Mobile Stats */}
+        <div className="lg:hidden mt-4 pt-4 border-t border-slate-200">
+          <div className="text-center">
+            <p className="text-sm text-slate-500">My Pending Requests</p>
+            <p className="text-xl font-bold text-yellow-600">{pendingRequests}</p>
+          </div>
+        </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Available Items</CardTitle>
@@ -277,58 +296,60 @@ export default function PharmacistNurseDashboard() {
 
       {/* My Requests */}
       <Card className="w-full shadow-sm">
-        <CardHeader className="pb-4 px-6 pt-6">
+        <CardHeader className="pb-4 px-4 sm:px-6 pt-6">
           <CardTitle className="text-xl">My Requests</CardTitle>
           <CardDescription>
             Track your supply requests and their status
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Request ID</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {myRequests.map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell className="font-medium">{request.id}</TableCell>
-                  <TableCell>{request.item_name}</TableCell>
-                  <TableCell>{request.quantity_requested}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{request.department}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center space-x-2">
-                      {getRequestStatusIcon(request.status)}
-                      <Badge className={getRequestStatusColor(request.status)}>
-                        {request.status}
-                      </Badge>
-                    </div>
-                  </TableCell>
-                  <TableCell>{request.request_date}</TableCell>
+        <CardContent className="px-0 sm:px-6 pb-6">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">Request ID</TableHead>
+                  <TableHead className="px-4">Item</TableHead>
+                  <TableHead className="px-4">Quantity</TableHead>
+                  <TableHead className="px-4">Department</TableHead>
+                  <TableHead className="px-4">Status</TableHead>
+                  <TableHead className="px-4">Date</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {myRequests.map((request) => (
+                  <TableRow key={request.id}>
+                    <TableCell className="font-medium px-4">{request.id}</TableCell>
+                    <TableCell className="px-4">{request.item_name}</TableCell>
+                    <TableCell className="px-4">{request.quantity_requested}</TableCell>
+                    <TableCell className="px-4">
+                      <Badge variant="outline">{request.department}</Badge>
+                    </TableCell>
+                    <TableCell className="px-4">
+                      <div className="flex items-center space-x-2">
+                        {getRequestStatusIcon(request.status)}
+                        <Badge className={getRequestStatusColor(request.status)}>
+                          {request.status}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-4">{request.request_date}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
       {/* Inventory Search and Browse */}
       <Card className="w-full shadow-sm">
-        <CardHeader className="pb-4 px-6 pt-6">
+        <CardHeader className="pb-4 px-4 sm:px-6 pt-6">
           <CardTitle className="text-xl">Available Inventory</CardTitle>
           <CardDescription>
             Search and request supplies from the available inventory
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
+        <CardContent className="px-4 sm:px-6 pb-6">
           {/* Search */}
           <div className="mb-6">
             <div className="relative">
@@ -343,59 +364,61 @@ export default function PharmacistNurseDashboard() {
           </div>
 
           {/* Items Table */}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Available</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead>Stock Status</TableHead>
-                <TableHead>Expiry Date</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredItems.map((item) => {
-                const stockStatus = getStockStatus(item.quantity, item.min_threshold)
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.id}</TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{item.name}</div>
-                        <div className="text-sm text-muted-foreground">{item.description}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={getCategoryColor(item.category)}>
-                        {item.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{item.unit}</TableCell>
-                    <TableCell>
-                      <Badge className={stockStatus.color}>
-                        {stockStatus.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{item.expiry_date}</TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        onClick={() => handleRequestItem(item)}
-                        disabled={item.quantity === 0}
-                      >
-                        <Plus className="h-4 w-4 mr-1" />
-                        Request
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">ID</TableHead>
+                  <TableHead className="px-4">Name</TableHead>
+                  <TableHead className="px-4">Category</TableHead>
+                  <TableHead className="px-4">Available</TableHead>
+                  <TableHead className="px-4">Unit</TableHead>
+                  <TableHead className="px-4">Stock Status</TableHead>
+                  <TableHead className="px-4">Expiry Date</TableHead>
+                  <TableHead className="px-4">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredItems.map((item) => {
+                  const stockStatus = getStockStatus(item.quantity, item.min_threshold)
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium px-4">{item.id}</TableCell>
+                      <TableCell className="px-4">
+                        <div>
+                          <div className="font-medium">{item.name}</div>
+                          <div className="text-sm text-muted-foreground">{item.description}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={getCategoryColor(item.category)}>
+                          {item.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">{item.quantity}</TableCell>
+                      <TableCell className="px-4">{item.unit}</TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={stockStatus.color}>
+                          {stockStatus.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">{item.expiry_date}</TableCell>
+                      <TableCell className="px-4">
+                        <Button
+                          size="sm"
+                          onClick={() => handleRequestItem(item)}
+                          disabled={item.quantity === 0}
+                        >
+                          <Plus className="h-4 w-4 mr-1" />
+                          Request
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
