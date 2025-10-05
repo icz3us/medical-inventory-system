@@ -22,8 +22,10 @@ import {
   ClipboardList, 
   TrendingUp,
   AlertTriangle,
-  CheckCircle
+  CheckCircle,
+  ArrowLeft
 } from 'lucide-react'
+import Link from 'next/link'
 
 export default function HospitalAdministratorDashboard() {
   const [items, setItems] = useState([])
@@ -212,23 +214,41 @@ export default function HospitalAdministratorDashboard() {
   return (
     <div className="space-y-8">
       {/* Dashboard Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 mb-2">Hospital Administrator Dashboard</h1>
-            <p className="text-slate-600 text-lg">Monitor and manage the complete medical inventory system</p>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center justify-between lg:justify-start lg:space-x-4 w-full lg:w-auto">
+            {/* Back to Role Selection Button */}
+            <Link href="/" className="lg:flex-shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center space-x-2">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to Role Selection</span>
+              </Button>
+            </Link>
+            {/* Title Section - Centered on mobile, left on desktop */}
+            <div className="text-center lg:text-left lg:flex-1 lg:ml-4">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Hospital Administrator Dashboard</h1>
+              <p className="text-slate-600 text-sm sm:text-lg">Monitor and manage the complete medical inventory system</p>
+            </div>
           </div>
-          <div className="flex items-center space-x-4">
+          {/* Stats on right - hidden on mobile, shown on desktop */}
+          <div className="hidden lg:flex items-center space-x-4 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm text-slate-500">Total Inventory Value</p>
               <p className="text-2xl font-bold text-slate-800">${totalValue.toFixed(2)}</p>
             </div>
           </div>
         </div>
+        {/* Mobile Stats */}
+        <div className="lg:hidden mt-4 pt-4 border-t border-slate-200">
+          <div className="text-center">
+            <p className="text-sm text-slate-500">Total Inventory Value</p>
+            <p className="text-xl font-bold text-slate-800">${totalValue.toFixed(2)}</p>
+          </div>
+        </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Items</CardTitle>
@@ -285,11 +305,11 @@ export default function HospitalAdministratorDashboard() {
       )}
 
       {/* Actions */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Inventory Management</h2>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-xl sm:text-2xl font-bold">Inventory Management</h2>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="flex items-center space-x-2">
+            <Button className="flex items-center space-x-2 w-full sm:w-auto">
               <Plus className="h-4 w-4" />
               <span>Add Item</span>
             </Button>
@@ -320,7 +340,7 @@ export default function HospitalAdministratorDashboard() {
                   placeholder="Item description"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="quantity">Quantity</Label>
                   <Input
@@ -350,7 +370,7 @@ export default function HospitalAdministratorDashboard() {
                   placeholder="medication, equipment, supplies"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="expiry_date">Expiry Date</Label>
                   <Input
@@ -391,77 +411,79 @@ export default function HospitalAdministratorDashboard() {
 
       {/* Items Table */}
       <Card className="w-full shadow-sm">
-        <CardHeader className="pb-4 px-6 pt-6">
+        <CardHeader className="pb-4 px-4 sm:px-6 pt-6">
           <CardTitle className="text-xl">Inventory Items</CardTitle>
           <CardDescription>
             Manage all inventory items in the system
           </CardDescription>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead>Stock Status</TableHead>
-                <TableHead>Cost/Unit</TableHead>
-                <TableHead>Expiry Date</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => {
-                const stockStatus = getStockStatus(item.quantity)
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.id}</TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{item.name}</div>
-                        <div className="text-sm text-muted-foreground">{item.description}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={getCategoryColor(item.category)}>
-                        {item.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{item.unit}</TableCell>
-                    <TableCell>
-                      <Badge className={stockStatus.color}>
-                        {stockStatus.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>${item.cost_per_unit.toFixed(2)}</TableCell>
-                    <TableCell>{item.expiry_date}</TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditItem(item)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteItem(item.id)}
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+        <CardContent className="px-0 sm:px-6 pb-6">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">ID</TableHead>
+                  <TableHead className="px-4">Name</TableHead>
+                  <TableHead className="px-4">Category</TableHead>
+                  <TableHead className="px-4">Quantity</TableHead>
+                  <TableHead className="px-4">Unit</TableHead>
+                  <TableHead className="px-4">Stock Status</TableHead>
+                  <TableHead className="px-4">Cost/Unit</TableHead>
+                  <TableHead className="px-4">Expiry Date</TableHead>
+                  <TableHead className="px-4">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  const stockStatus = getStockStatus(item.quantity)
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium px-4">{item.id}</TableCell>
+                      <TableCell className="px-4">
+                        <div>
+                          <div className="font-medium">{item.name}</div>
+                          <div className="text-sm text-muted-foreground">{item.description}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={getCategoryColor(item.category)}>
+                          {item.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">{item.quantity}</TableCell>
+                      <TableCell className="px-4">{item.unit}</TableCell>
+                      <TableCell className="px-4">
+                        <Badge className={stockStatus.color}>
+                          {stockStatus.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">${item.cost_per_unit.toFixed(2)}</TableCell>
+                      <TableCell className="px-4">{item.expiry_date}</TableCell>
+                      <TableCell className="px-4">
+                        <div className="flex space-x-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEditItem(item)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDeleteItem(item.id)}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
@@ -493,7 +515,7 @@ export default function HospitalAdministratorDashboard() {
                 placeholder="Item description"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-quantity">Quantity</Label>
                 <Input
@@ -523,7 +545,7 @@ export default function HospitalAdministratorDashboard() {
                 placeholder="medication, equipment, supplies"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-expiry_date">Expiry Date</Label>
                 <Input
