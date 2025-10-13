@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import ClientOnly from '@/components/ClientOnly'
 
 // Force dynamic rendering to prevent prerendering issues
 export const dynamic = 'force-dynamic'
@@ -32,19 +33,21 @@ export default function PharmacistNurseDashboard() {
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isMounted, setIsMounted] = useState(false)
   const [requestForm, setRequestForm] = useState({
     quantity: '',
     department: '',
     reason: ''
   })
 
-  // Load data from database
-  useEffect(() => {
-    loadData()
-  }, [])
-
   const loadData = async () => {
-    await Promise.all([loadItems(), loadMyRequests()])
+    setIsLoading(true)
+    try {
+      await Promise.all([loadItems(), loadMyRequests()])
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const loadItems = async () => {
@@ -99,6 +102,16 @@ export default function PharmacistNurseDashboard() {
     }
   }
 
+  // Load data from database
+  useEffect(() => {
+    setIsMounted(true)
+    loadData()
+  }, [])
+
+  // Prevent hydration issues by only rendering after mount
+  if (!isMounted) {
+    return null
+  }
 
   const handleRequestItem = (item) => {
     setSelectedItem(item)
@@ -131,7 +144,7 @@ export default function PharmacistNurseDashboard() {
     }
 
     const newRequest = {
-      id: `REQ${String(Date.now()).slice(-6)}`, // Generate unique ID
+      id: `REQ${Math.random().toString(36).substr(2, 6).toUpperCase()}`, // Generate unique ID
       item_id: selectedItem.id,
       requester_id: currentUser.id,
       quantity_requested: parseInt(requestForm.quantity),
@@ -221,7 +234,15 @@ export default function PharmacistNurseDashboard() {
   const approvedRequests = myRequests.filter(req => req.status === 'approved').length
 
   return (
-    <div className="space-y-8">
+    <ClientOnly fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-slate-600">Loading dashboard...</p>
+        </div>
+      </div>
+    }>
+      <div className="space-y-8">
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -537,6 +558,7 @@ export default function PharmacistNurseDashboard() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </ClientOnly>
   )
 }

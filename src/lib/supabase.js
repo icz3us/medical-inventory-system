@@ -1,18 +1,16 @@
 import { createClient } from '@supabase/supabase-js'
 
 // Get environment variables with fallbacks
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://sotjxprezzykacwekchj.supabase.co'
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvdGp4cHJlenp5a2Fjd2VrY2hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk1NzYzNDcsImV4cCI6MjA3NTE1MjM0N30.lREK7bTAxblYFqdNP3ncZDKKba1QGHF8ctZ5olY_rYA'
 
 // Create Supabase client with error handling
 let supabase = null
 
 try {
-  if (supabaseUrl && supabaseKey && 
-      supabaseUrl !== 'https://placeholder.supabase.co' && 
-      supabaseKey !== 'placeholder-key') {
-    supabase = createClient(supabaseUrl, supabaseKey)
-  }
+  // Always create the client with the provided credentials
+  supabase = createClient(supabaseUrl, supabaseKey)
+  console.log('Supabase client initialized successfully')
 } catch (error) {
   console.warn('Supabase client creation failed:', error)
   supabase = null
@@ -29,6 +27,7 @@ export const inventoryService = {
   // Get all inventory items
   async getItems() {
     if (!supabase) {
+      console.warn('Supabase client not available')
       return { data: [], error: null }
     }
     
@@ -39,6 +38,21 @@ export const inventoryService = {
         .order('created_at', { ascending: false })
       
       if (error) throw error
+      
+      // If no data, try to insert sample data
+      if (!data || data.length === 0) {
+        console.log('No items found, inserting sample data...')
+        await insertSampleData()
+        // Try to fetch again after inserting sample data
+        const { data: newData, error: newError } = await supabase
+          .from('inventory_items')
+          .select('*')
+          .order('created_at', { ascending: false })
+        
+        if (newError) throw newError
+        return { data: newData, error: null }
+      }
+      
       return { data, error: null }
     } catch (error) {
       console.error('Error fetching items:', error)
@@ -94,6 +108,18 @@ export const inventoryService = {
     }
     
     try {
+      // First, delete all related requests
+      const { error: requestsError } = await supabase
+        .from('requests')
+        .delete()
+        .eq('item_id', id)
+      
+      if (requestsError) {
+        console.error('Error deleting related requests:', requestsError)
+        // Continue with item deletion even if requests deletion fails
+      }
+      
+      // Then delete the inventory item
       const { data, error } = await supabase
         .from('inventory_items')
         .delete()
@@ -112,6 +138,7 @@ export const requestService = {
   // Get all requests
   async getRequests() {
     if (!supabase) {
+      console.warn('Supabase client not available')
       return { data: [], error: null }
     }
     

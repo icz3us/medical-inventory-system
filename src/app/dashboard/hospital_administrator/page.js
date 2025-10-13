@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import ClientOnly from '@/components/ClientOnly'
 
 // Force dynamic rendering to prevent prerendering issues
 export const dynamic = 'force-dynamic'
@@ -35,6 +36,8 @@ export default function HospitalAdministratorDashboard() {
   const [editingItem, setEditingItem] = useState(null)
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [isMounted, setIsMounted] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -46,19 +49,34 @@ export default function HospitalAdministratorDashboard() {
     cost_per_unit: ''
   })
 
+  const loadItems = async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await inventoryService.getItems()
+      if (error) {
+        console.error('Error loading items:', error)
+        setItems([])
+      } else {
+        console.log('Loaded items:', data)
+        setItems(data || [])
+      }
+    } catch (error) {
+      console.error('Error in loadItems:', error)
+      setItems([])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   // Load items from database
   useEffect(() => {
+    setIsMounted(true)
     loadItems()
   }, [])
 
-  const loadItems = async () => {
-    const { data, error } = await inventoryService.getItems()
-    if (error) {
-      console.error('Error loading items:', error)
-      setItems([])
-    } else {
-      setItems(data || [])
-    }
+  // Prevent hydration issues by only rendering after mount
+  if (!isMounted) {
+    return null
   }
 
   const handleAddItemClick = () => {
@@ -73,7 +91,7 @@ export default function HospitalAdministratorDashboard() {
     if (!formData.name || !formData.description || !formData.quantity) return
 
     const newItem = {
-      id: `ITEM${String(Date.now()).slice(-6)}`, // Generate unique ID
+      id: `ITEM${Math.random().toString(36).substr(2, 6).toUpperCase()}`, // Generate unique ID
       name: formData.name,
       description: formData.description,
       quantity: parseInt(formData.quantity),
@@ -184,19 +202,25 @@ export default function HospitalAdministratorDashboard() {
   }
 
   const handleDeleteItem = async (itemId) => {
-    if (confirm('Are you sure you want to delete this item?')) {
+    if (confirm('Are you sure you want to delete this item? This will also delete all related requests.')) {
       try {
         const { error } = await inventoryService.deleteItem(itemId)
         
         if (error) {
           console.error('Error deleting item:', error)
-          alert('Failed to delete item. Please try again.')
+          
+          // Provide more specific error messages
+          if (error.code === '23503') {
+            alert('Cannot delete item: It is still referenced by other records. Please contact the system administrator.')
+          } else {
+            alert(`Failed to delete item: ${error.message || 'Unknown error'}. Please try again.`)
+          }
           return
         }
 
         // Remove from local state
         setItems(items.filter(item => item.id !== itemId))
-        alert('Item deleted successfully!')
+        alert('Item and all related requests deleted successfully!')
       } catch (error) {
         console.error('Error deleting item:', error)
         alert('Failed to delete item. Please try again.')
@@ -232,7 +256,15 @@ export default function HospitalAdministratorDashboard() {
   const totalValue = items.reduce((sum, item) => sum + (item.quantity * item.cost_per_unit), 0)
 
   return (
-    <div className="space-y-8">
+    <ClientOnly fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-slate-600">Loading dashboard...</p>
+        </div>
+      </div>
+    }>
+      <div className="space-y-8">
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -487,7 +519,24 @@ export default function HospitalAdministratorDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.map((item) => {
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8">
+                      <div className="flex items-center justify-center">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
+                        Loading items...
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : filteredItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                      <Package className="h-12 w-12 mx-auto mb-4 text-blue-500" />
+                      <p>No inventory items found</p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredItems.map((item) => {
                   const stockStatus = getStockStatus(item.quantity)
                   return (
                     <TableRow key={item.id}>
@@ -533,7 +582,8 @@ export default function HospitalAdministratorDashboard() {
                       </TableCell>
                     </TableRow>
                   )
-                })}
+                })
+                )}
               </TableBody>
             </Table>
           </div>
@@ -698,6 +748,7 @@ export default function HospitalAdministratorDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </ClientOnly>
   )
 }

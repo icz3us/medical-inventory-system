@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import ClientOnly from '@/components/ClientOnly'
 
 // Force dynamic rendering to prevent prerendering issues
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,8 @@ export default function SupplyChainOfficerDashboard() {
   const [isAddConfirmDialogOpen, setIsAddConfirmDialogOpen] = useState(false)
   const [itemSearchTerm, setItemSearchTerm] = useState('')
   const [requestSearchTerm, setRequestSearchTerm] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [isMounted, setIsMounted] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -50,58 +53,80 @@ export default function SupplyChainOfficerDashboard() {
     min_threshold: ''
   })
 
-  // Load data from database
-  useEffect(() => {
-    loadData()
-  }, [])
-
   const loadData = async () => {
-    await Promise.all([loadItems(), loadRequests()])
+    setIsLoading(true)
+    try {
+      await Promise.all([loadItems(), loadRequests()])
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const loadItems = async () => {
-    const { data, error } = await inventoryService.getItems()
-    if (error) {
-      console.error('Error loading items:', error)
+    try {
+      const { data, error } = await inventoryService.getItems()
+      if (error) {
+        console.error('Error loading items:', error)
+        setItems([])
+      } else {
+        console.log('Loaded items:', data)
+        setItems(data || [])
+      }
+    } catch (error) {
+      console.error('Error in loadItems:', error)
       setItems([])
-    } else {
-      setItems(data || [])
     }
   }
 
   const loadRequests = async () => {
-    const { data, error } = await requestService.getRequests()
-    if (error) {
-      console.error('Error loading requests:', error)
+    try {
+      const { data, error } = await requestService.getRequests()
+      if (error) {
+        console.error('Error loading requests:', error)
+        setRequests([])
+      } else {
+        console.log('Loaded requests:', data)
+        // Process the data to ensure it has the required fields
+        const processedRequests = (data || []).map(request => {
+          // If the data comes from Supabase with joins, extract the nested data
+          if (request.inventory_items && typeof request.inventory_items === 'object') {
+            request.item_name = request.inventory_items.name
+          }
+          if (request.users && typeof request.users === 'object') {
+            request.requester_name = request.users.name
+          }
+          
+          // Ensure required fields exist
+          return {
+            id: request.id,
+            item_id: request.item_id,
+            item_name: request.item_name || `Item ${request.item_id}`,
+            requester_name: request.requester_name || `User ${request.requester_id}`,
+            quantity_requested: request.quantity_requested,
+            status: request.status,
+            request_date: request.request_date,
+            department: request.department || 'Unknown',
+            ...request
+          }
+        })
+        setRequests(processedRequests)
+      }
+    } catch (error) {
+      console.error('Error in loadRequests:', error)
       setRequests([])
-    } else {
-      // Process the data to ensure it has the required fields
-      const processedRequests = (data || []).map(request => {
-        // If the data comes from Supabase with joins, extract the nested data
-        if (request.inventory_items && typeof request.inventory_items === 'object') {
-          request.item_name = request.inventory_items.name
-        }
-        if (request.users && typeof request.users === 'object') {
-          request.requester_name = request.users.name
-        }
-        
-        // Ensure required fields exist
-        return {
-          id: request.id,
-          item_id: request.item_id,
-          item_name: request.item_name || `Item ${request.item_id}`,
-          requester_name: request.requester_name || `User ${request.requester_id}`,
-          quantity_requested: request.quantity_requested,
-          status: request.status,
-          request_date: request.request_date,
-          department: request.department || 'Unknown',
-          ...request
-        }
-      })
-      setRequests(processedRequests)
     }
   }
 
+  // Load data from database
+  useEffect(() => {
+    setIsMounted(true)
+    loadData()
+  }, [])
+
+  // Prevent hydration issues by only rendering after mount
+  if (!isMounted) {
+    return null
+  }
 
   const handleAddItemClick = () => {
     if (!formData.name || !formData.description || !formData.quantity) {
@@ -115,7 +140,7 @@ export default function SupplyChainOfficerDashboard() {
     if (!formData.name || !formData.description || !formData.quantity) return
 
     const newItem = {
-      id: `ITEM${String(Date.now()).slice(-6)}`, // Generate unique ID
+      id: `ITEM${Math.random().toString(36).substr(2, 6).toUpperCase()}`, // Generate unique ID
       name: formData.name,
       description: formData.description,
       quantity: parseInt(formData.quantity),
@@ -357,7 +382,15 @@ export default function SupplyChainOfficerDashboard() {
   )
 
   return (
-    <div className="space-y-8">
+    <ClientOnly fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-slate-600">Loading dashboard...</p>
+        </div>
+      </div>
+    }>
+      <div className="space-y-8">
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -659,7 +692,24 @@ export default function SupplyChainOfficerDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPendingRequests.map((request) => {
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8">
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
+                      Loading requests...
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : filteredPendingRequests.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <Clock className="h-12 w-12 mx-auto mb-4 text-yellow-500" />
+                    <p>No pending requests found</p>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredPendingRequests.map((request) => {
                 const item = items.find(item => item.id === request.item_id)
                 const stockAvailable = item ? item.quantity : 0
                 const hasEnoughStock = stockAvailable >= request.quantity_requested
@@ -727,7 +777,8 @@ export default function SupplyChainOfficerDashboard() {
                   </TableCell>
                 </TableRow>
                 )
-              })}
+              })
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -765,7 +816,24 @@ export default function SupplyChainOfficerDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredItems.map((item) => {
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8">
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
+                      Loading items...
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : filteredItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    <Package className="h-12 w-12 mx-auto mb-4 text-blue-500" />
+                    <p>No inventory items found</p>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredItems.map((item) => {
                 const stockStatus = getStockStatus(item.quantity, item.min_threshold)
                 return (
                   <TableRow key={item.id}>
@@ -800,7 +868,8 @@ export default function SupplyChainOfficerDashboard() {
                     </TableCell>
                   </TableRow>
                 )
-              })}
+              })
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -1124,6 +1193,7 @@ export default function SupplyChainOfficerDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </ClientOnly>
   )
 }
