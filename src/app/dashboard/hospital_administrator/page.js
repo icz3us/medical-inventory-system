@@ -38,6 +38,8 @@ export default function HospitalAdministratorDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isMounted, setIsMounted] = useState(false)
+  const [sortBy, setSortBy] = useState('name')
+  const [sortOrder, setSortOrder] = useState('asc')
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -52,13 +54,13 @@ export default function HospitalAdministratorDashboard() {
   const loadItems = async () => {
     setIsLoading(true)
     try {
-      const { data, error } = await inventoryService.getItems()
-      if (error) {
-        console.error('Error loading items:', error)
-        setItems([])
-      } else {
+    const { data, error } = await inventoryService.getItems()
+    if (error) {
+      console.error('Error loading items:', error)
+      setItems([])
+    } else {
         console.log('Loaded items:', data)
-        setItems(data || [])
+      setItems(data || [])
       }
     } catch (error) {
       console.error('Error in loadItems:', error)
@@ -243,13 +245,66 @@ export default function HospitalAdministratorDashboard() {
     return { status: 'Good', color: 'bg-green-100 text-green-800' }
   }
 
-  // Filter items based on search term
-  const filteredItems = items.filter(item => 
+  // Filter and sort items
+  const filteredItems = items
+    .filter(item => 
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.id.toLowerCase().includes(searchTerm.toLowerCase())
   )
+    .sort((a, b) => {
+      let aValue, bValue
+      
+      switch (sortBy) {
+        case 'name':
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+          break
+        case 'category':
+          aValue = a.category.toLowerCase()
+          bValue = b.category.toLowerCase()
+          break
+        case 'quantity':
+          aValue = a.quantity
+          bValue = b.quantity
+          break
+        case 'cost':
+          aValue = a.cost_per_unit
+          bValue = b.cost_per_unit
+          break
+        case 'expiry':
+          aValue = new Date(a.expiry_date)
+          bValue = new Date(b.expiry_date)
+          break
+        case 'unit':
+          aValue = a.unit.toLowerCase()
+          bValue = b.unit.toLowerCase()
+          break
+        case 'stock_status':
+          const aStockStatus = getStockStatus(a.quantity)
+          const bStockStatus = getStockStatus(b.quantity)
+          aValue = aStockStatus.status.toLowerCase()
+          bValue = bStockStatus.status.toLowerCase()
+          break
+        default:
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+      }
+      
+      if (aValue < bValue) return sortOrder === 'asc' ? -1 : 1
+      if (aValue > bValue) return sortOrder === 'asc' ? 1 : -1
+      return 0
+    })
+
+  const handleSort = (column) => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortOrder('asc')
+    }
+  }
 
   const totalItems = items.length
   const lowStockItems = items.filter(item => item.quantity < 50).length
@@ -264,7 +319,7 @@ export default function HospitalAdministratorDashboard() {
         </div>
       </div>
     }>
-      <div className="space-y-8">
+      <div className="space-y-8" suppressHydrationWarning={true}>
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -508,13 +563,97 @@ export default function HospitalAdministratorDashboard() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="px-4">ID</TableHead>
-                  <TableHead className="px-4">Name</TableHead>
-                  <TableHead className="px-4">Category</TableHead>
-                  <TableHead className="px-4">Quantity</TableHead>
-                  <TableHead className="px-4">Unit</TableHead>
-                  <TableHead className="px-4">Stock Status</TableHead>
-                  <TableHead className="px-4">Cost/Unit</TableHead>
-                  <TableHead className="px-4">Expiry Date</TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('name')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Name</span>
+                      {sortBy === 'name' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('category')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Category</span>
+                      {sortBy === 'category' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('quantity')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Quantity</span>
+                      {sortBy === 'quantity' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('unit')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Unit</span>
+                      {sortBy === 'unit' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('stock_status')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Stock Status</span>
+                      {sortBy === 'stock_status' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('cost')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Cost/Unit</span>
+                      {sortBy === 'cost' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="px-4 cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={() => handleSort('expiry')}
+                  >
+                    <div className="flex items-center space-x-1">
+                      <span>Expiry Date</span>
+                      {sortBy === 'expiry' && (
+                        <span className="text-xs">
+                          {sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </div>
+                  </TableHead>
                   <TableHead className="px-4">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -748,7 +887,7 @@ export default function HospitalAdministratorDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-      </div>
+    </div>
     </ClientOnly>
   )
 }

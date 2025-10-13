@@ -41,6 +41,10 @@ export default function SupplyChainOfficerDashboard() {
   const [requestSearchTerm, setRequestSearchTerm] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isMounted, setIsMounted] = useState(false)
+  const [itemSortBy, setItemSortBy] = useState('name')
+  const [itemSortOrder, setItemSortOrder] = useState('asc')
+  const [requestSortBy, setRequestSortBy] = useState('request_date')
+  const [requestSortOrder, setRequestSortOrder] = useState('desc')
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -56,7 +60,7 @@ export default function SupplyChainOfficerDashboard() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      await Promise.all([loadItems(), loadRequests()])
+    await Promise.all([loadItems(), loadRequests()])
     } finally {
       setIsLoading(false)
     }
@@ -64,13 +68,13 @@ export default function SupplyChainOfficerDashboard() {
 
   const loadItems = async () => {
     try {
-      const { data, error } = await inventoryService.getItems()
-      if (error) {
-        console.error('Error loading items:', error)
-        setItems([])
-      } else {
+    const { data, error } = await inventoryService.getItems()
+    if (error) {
+      console.error('Error loading items:', error)
+      setItems([])
+    } else {
         console.log('Loaded items:', data)
-        setItems(data || [])
+      setItems(data || [])
       }
     } catch (error) {
       console.error('Error in loadItems:', error)
@@ -80,36 +84,36 @@ export default function SupplyChainOfficerDashboard() {
 
   const loadRequests = async () => {
     try {
-      const { data, error } = await requestService.getRequests()
-      if (error) {
-        console.error('Error loading requests:', error)
-        setRequests([])
-      } else {
+    const { data, error } = await requestService.getRequests()
+    if (error) {
+      console.error('Error loading requests:', error)
+      setRequests([])
+    } else {
         console.log('Loaded requests:', data)
-        // Process the data to ensure it has the required fields
-        const processedRequests = (data || []).map(request => {
-          // If the data comes from Supabase with joins, extract the nested data
-          if (request.inventory_items && typeof request.inventory_items === 'object') {
-            request.item_name = request.inventory_items.name
-          }
-          if (request.users && typeof request.users === 'object') {
-            request.requester_name = request.users.name
-          }
-          
-          // Ensure required fields exist
-          return {
-            id: request.id,
-            item_id: request.item_id,
-            item_name: request.item_name || `Item ${request.item_id}`,
-            requester_name: request.requester_name || `User ${request.requester_id}`,
-            quantity_requested: request.quantity_requested,
-            status: request.status,
-            request_date: request.request_date,
-            department: request.department || 'Unknown',
-            ...request
-          }
-        })
-        setRequests(processedRequests)
+      // Process the data to ensure it has the required fields
+      const processedRequests = (data || []).map(request => {
+        // If the data comes from Supabase with joins, extract the nested data
+        if (request.inventory_items && typeof request.inventory_items === 'object') {
+          request.item_name = request.inventory_items.name
+        }
+        if (request.users && typeof request.users === 'object') {
+          request.requester_name = request.users.name
+        }
+        
+        // Ensure required fields exist
+        return {
+          id: request.id,
+          item_id: request.item_id,
+          item_name: request.item_name || `Item ${request.item_id}`,
+          requester_name: request.requester_name || `User ${request.requester_id}`,
+          quantity_requested: request.quantity_requested,
+          status: request.status,
+          request_date: request.request_date,
+          department: request.department || 'Unknown',
+          ...request
+        }
+      })
+      setRequests(processedRequests)
       }
     } catch (error) {
       console.error('Error in loadRequests:', error)
@@ -354,16 +358,61 @@ export default function SupplyChainOfficerDashboard() {
   const pendingRequests = requests.filter(req => req.status === 'pending').length
   const totalValue = items.reduce((sum, item) => sum + (item.quantity * item.cost_per_unit), 0)
 
-  // Filter items based on search term
-  const filteredItems = items.filter(item => 
+  // Filter and sort items
+  const filteredItems = items
+    .filter(item => 
     item.name.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
     item.description.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
     item.category.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
     item.id.toLowerCase().includes(itemSearchTerm.toLowerCase())
   )
+    .sort((a, b) => {
+      let aValue, bValue
+      
+      switch (itemSortBy) {
+        case 'name':
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+          break
+        case 'category':
+          aValue = a.category.toLowerCase()
+          bValue = b.category.toLowerCase()
+          break
+        case 'quantity':
+          aValue = a.quantity
+          bValue = b.quantity
+          break
+        case 'threshold':
+          aValue = a.min_threshold
+          bValue = b.min_threshold
+          break
+        case 'supplier':
+          aValue = a.supplier.toLowerCase()
+          bValue = b.supplier.toLowerCase()
+          break
+        case 'unit':
+          aValue = a.unit.toLowerCase()
+          bValue = b.unit.toLowerCase()
+          break
+        case 'stock_status':
+          const aStockStatus = getStockStatus(a.quantity, a.min_threshold)
+          const bStockStatus = getStockStatus(b.quantity, b.min_threshold)
+          aValue = aStockStatus.status.toLowerCase()
+          bValue = bStockStatus.status.toLowerCase()
+          break
+        default:
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+      }
+      
+      if (aValue < bValue) return itemSortOrder === 'asc' ? -1 : 1
+      if (aValue > bValue) return itemSortOrder === 'asc' ? 1 : -1
+      return 0
+    })
 
-  // Filter requests based on search term
-  const filteredPendingRequests = requests.filter(req => 
+  // Filter and sort requests
+  const filteredPendingRequests = requests
+    .filter(req => 
     req.status === 'pending' && (
       req.item_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
       req.requester_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
@@ -371,8 +420,56 @@ export default function SupplyChainOfficerDashboard() {
       req.id.toLowerCase().includes(requestSearchTerm.toLowerCase())
     )
   )
+    .sort((a, b) => {
+      let aValue, bValue
+      
+      switch (requestSortBy) {
+        case 'item_name':
+          aValue = a.item_name.toLowerCase()
+          bValue = b.item_name.toLowerCase()
+          break
+        case 'requester_name':
+          aValue = a.requester_name.toLowerCase()
+          bValue = b.requester_name.toLowerCase()
+          break
+        case 'department':
+          aValue = a.department.toLowerCase()
+          bValue = b.department.toLowerCase()
+          break
+        case 'quantity_requested':
+          aValue = a.quantity_requested
+          bValue = b.quantity_requested
+          break
+        case 'request_date':
+          aValue = new Date(a.request_date)
+          bValue = new Date(b.request_date)
+          break
+        case 'stock_available':
+          const aItem = items.find(item => item.id === a.item_id)
+          const bItem = items.find(item => item.id === b.item_id)
+          aValue = aItem ? aItem.quantity : 0
+          bValue = bItem ? bItem.quantity : 0
+          break
+        case 'stock_status':
+          const aItemForStatus = items.find(item => item.id === a.item_id)
+          const bItemForStatus = items.find(item => item.id === b.item_id)
+          const aStockStatus = aItemForStatus ? getStockStatus(aItemForStatus.quantity, aItemForStatus.min_threshold) : { status: 'Unknown' }
+          const bStockStatus = bItemForStatus ? getStockStatus(bItemForStatus.quantity, bItemForStatus.min_threshold) : { status: 'Unknown' }
+          aValue = aStockStatus.status.toLowerCase()
+          bValue = bStockStatus.status.toLowerCase()
+          break
+        default:
+          aValue = new Date(a.request_date)
+          bValue = new Date(b.request_date)
+      }
+      
+      if (aValue < bValue) return requestSortOrder === 'asc' ? -1 : 1
+      if (aValue > bValue) return requestSortOrder === 'asc' ? 1 : -1
+      return 0
+    })
 
-  const filteredApprovedRequests = requests.filter(req => 
+  const filteredApprovedRequests = requests
+    .filter(req => 
     req.status === 'approved' && (
       req.item_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
       req.requester_name.toLowerCase().includes(requestSearchTerm.toLowerCase()) ||
@@ -380,6 +477,57 @@ export default function SupplyChainOfficerDashboard() {
       req.id.toLowerCase().includes(requestSearchTerm.toLowerCase())
     )
   )
+    .sort((a, b) => {
+      let aValue, bValue
+      
+      switch (requestSortBy) {
+        case 'item_name':
+          aValue = a.item_name.toLowerCase()
+          bValue = b.item_name.toLowerCase()
+          break
+        case 'requester_name':
+          aValue = a.requester_name.toLowerCase()
+          bValue = b.requester_name.toLowerCase()
+          break
+        case 'department':
+          aValue = a.department.toLowerCase()
+          bValue = b.department.toLowerCase()
+          break
+        case 'quantity_requested':
+          aValue = a.quantity_requested
+          bValue = b.quantity_requested
+          break
+        case 'request_date':
+          aValue = new Date(a.request_date)
+          bValue = new Date(b.request_date)
+          break
+        default:
+          aValue = new Date(a.request_date)
+          bValue = new Date(b.request_date)
+      }
+      
+      if (aValue < bValue) return requestSortOrder === 'asc' ? -1 : 1
+      if (aValue > bValue) return requestSortOrder === 'asc' ? 1 : -1
+      return 0
+    })
+
+  const handleItemSort = (column) => {
+    if (itemSortBy === column) {
+      setItemSortOrder(itemSortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setItemSortBy(column)
+      setItemSortOrder('asc')
+    }
+  }
+
+  const handleRequestSort = (column) => {
+    if (requestSortBy === column) {
+      setRequestSortOrder(requestSortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setRequestSortBy(column)
+      setRequestSortOrder('asc')
+    }
+  }
 
   return (
     <ClientOnly fallback={
@@ -390,7 +538,7 @@ export default function SupplyChainOfficerDashboard() {
         </div>
       </div>
     }>
-      <div className="space-y-8">
+      <div className="space-y-8" suppressHydrationWarning={true}>
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -681,13 +829,85 @@ export default function SupplyChainOfficerDashboard() {
             <TableHeader>
               <TableRow>
                 <TableHead>Request ID</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Requester</TableHead>
-                <TableHead>Department</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('item_name')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Item</span>
+                    {requestSortBy === 'item_name' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('requester_name')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Requester</span>
+                    {requestSortBy === 'requester_name' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('department')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Department</span>
+                    {requestSortBy === 'department' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
                 <TableHead>Description</TableHead>
-                <TableHead>Quantity Requested</TableHead>
-                <TableHead>Stock Available</TableHead>
-                <TableHead>Stock Status</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('quantity_requested')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Quantity Requested</span>
+                    {requestSortBy === 'quantity_requested' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('stock_available')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Stock Available</span>
+                    {requestSortBy === 'stock_available' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('stock_status')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Stock Status</span>
+                    {requestSortBy === 'stock_status' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -806,12 +1026,84 @@ export default function SupplyChainOfficerDashboard() {
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Threshold</TableHead>
-                <TableHead>Stock Status</TableHead>
-                <TableHead>Supplier</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('name')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Name</span>
+                    {itemSortBy === 'name' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('category')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Category</span>
+                    {itemSortBy === 'category' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('quantity')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Quantity</span>
+                    {itemSortBy === 'quantity' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('threshold')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Threshold</span>
+                    {itemSortBy === 'threshold' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('stock_status')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Stock Status</span>
+                    {itemSortBy === 'stock_status' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleItemSort('supplier')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Supplier</span>
+                    {itemSortBy === 'supplier' && (
+                      <span className="text-xs">
+                        {itemSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -1193,7 +1485,7 @@ export default function SupplyChainOfficerDashboard() {
           </div>
         </DialogContent>
       </Dialog>
-      </div>
+    </div>
     </ClientOnly>
   )
 }

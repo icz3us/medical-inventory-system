@@ -35,6 +35,10 @@ export default function PharmacistNurseDashboard() {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [isMounted, setIsMounted] = useState(false)
+  const [sortBy, setSortBy] = useState('name')
+  const [sortOrder, setSortOrder] = useState('asc')
+  const [requestSortBy, setRequestSortBy] = useState('request_date')
+  const [requestSortOrder, setRequestSortOrder] = useState('desc')
   const [requestForm, setRequestForm] = useState({
     quantity: '',
     department: '',
@@ -44,7 +48,7 @@ export default function PharmacistNurseDashboard() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      await Promise.all([loadItems(), loadMyRequests()])
+    await Promise.all([loadItems(), loadMyRequests()])
     } finally {
       setIsLoading(false)
     }
@@ -224,11 +228,103 @@ export default function PharmacistNurseDashboard() {
     return { status: 'Available', color: 'bg-green-100 text-green-800' }
   }
 
-  const filteredItems = items.filter(item =>
+  const filteredItems = items
+    .filter(item =>
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     item.category.toLowerCase().includes(searchTerm.toLowerCase())
   )
+    .sort((a, b) => {
+      let aValue, bValue
+      
+      switch (sortBy) {
+        case 'name':
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+          break
+        case 'category':
+          aValue = a.category.toLowerCase()
+          bValue = b.category.toLowerCase()
+          break
+        case 'quantity':
+          aValue = a.quantity
+          bValue = b.quantity
+          break
+        case 'expiry':
+          aValue = new Date(a.expiry_date)
+          bValue = new Date(b.expiry_date)
+          break
+        case 'unit':
+          aValue = a.unit.toLowerCase()
+          bValue = b.unit.toLowerCase()
+          break
+        case 'stock_status':
+          const aStockStatus = getStockStatus(a.quantity, a.min_threshold)
+          const bStockStatus = getStockStatus(b.quantity, b.min_threshold)
+          aValue = aStockStatus.status.toLowerCase()
+          bValue = bStockStatus.status.toLowerCase()
+          break
+        default:
+          aValue = a.name.toLowerCase()
+          bValue = b.name.toLowerCase()
+      }
+      
+      if (aValue < bValue) return sortOrder === 'asc' ? -1 : 1
+      if (aValue > bValue) return sortOrder === 'asc' ? 1 : -1
+      return 0
+    })
+
+  const sortedRequests = myRequests.sort((a, b) => {
+    let aValue, bValue
+    
+    switch (requestSortBy) {
+      case 'item_name':
+        aValue = a.item_name.toLowerCase()
+        bValue = b.item_name.toLowerCase()
+        break
+      case 'quantity_requested':
+        aValue = a.quantity_requested
+        bValue = b.quantity_requested
+        break
+      case 'department':
+        aValue = a.department.toLowerCase()
+        bValue = b.department.toLowerCase()
+        break
+      case 'status':
+        aValue = a.status.toLowerCase()
+        bValue = b.status.toLowerCase()
+        break
+      case 'request_date':
+        aValue = new Date(a.request_date)
+        bValue = new Date(b.request_date)
+        break
+      default:
+        aValue = new Date(a.request_date)
+        bValue = new Date(b.request_date)
+    }
+    
+    if (aValue < bValue) return requestSortOrder === 'asc' ? -1 : 1
+    if (aValue > bValue) return requestSortOrder === 'asc' ? 1 : -1
+    return 0
+  })
+
+  const handleSort = (column) => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortOrder('asc')
+    }
+  }
+
+  const handleRequestSort = (column) => {
+    if (requestSortBy === column) {
+      setRequestSortOrder(requestSortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setRequestSortBy(column)
+      setRequestSortOrder('asc')
+    }
+  }
 
   const pendingRequests = myRequests.filter(req => req.status === 'pending').length
   const approvedRequests = myRequests.filter(req => req.status === 'approved').length
@@ -242,7 +338,7 @@ export default function PharmacistNurseDashboard() {
         </div>
       </div>
     }>
-      <div className="space-y-8">
+      <div className="space-y-8" suppressHydrationWarning={true}>
       {/* Dashboard Header */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -339,15 +435,75 @@ export default function PharmacistNurseDashboard() {
             <TableHeader>
               <TableRow>
                 <TableHead>Request ID</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('item_name')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Item</span>
+                    {requestSortBy === 'item_name' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('quantity_requested')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Quantity</span>
+                    {requestSortBy === 'quantity_requested' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('department')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Department</span>
+                    {requestSortBy === 'department' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('status')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Status</span>
+                    {requestSortBy === 'status' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleRequestSort('request_date')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Date</span>
+                    {requestSortBy === 'request_date' && (
+                      <span className="text-xs">
+                        {requestSortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {myRequests.map((request) => (
+              {sortedRequests.map((request) => (
                 <TableRow key={request.id}>
                   <TableCell className="font-medium">{request.id}</TableCell>
                   <TableCell>{request.item_name}</TableCell>
@@ -398,12 +554,84 @@ export default function PharmacistNurseDashboard() {
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Available</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead>Stock Status</TableHead>
-                <TableHead>Expiry Date</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('name')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Name</span>
+                    {sortBy === 'name' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('category')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Category</span>
+                    {sortBy === 'category' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('quantity')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Available</span>
+                    {sortBy === 'quantity' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('unit')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Unit</span>
+                    {sortBy === 'unit' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('stock_status')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Stock Status</span>
+                    {sortBy === 'stock_status' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-gray-50 select-none"
+                  onClick={() => handleSort('expiry')}
+                >
+                  <div className="flex items-center space-x-1">
+                    <span>Expiry Date</span>
+                    {sortBy === 'expiry' && (
+                      <span className="text-xs">
+                        {sortOrder === 'asc' ? '↑' : '↓'}
+                      </span>
+                    )}
+                  </div>
+                </TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -558,7 +786,7 @@ export default function PharmacistNurseDashboard() {
           )}
         </DialogContent>
       </Dialog>
-      </div>
+    </div>
     </ClientOnly>
   )
 }

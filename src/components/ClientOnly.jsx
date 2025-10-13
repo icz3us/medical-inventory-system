@@ -6,12 +6,21 @@ export default function ClientOnly({ children, fallback = null }) {
   const [hasMounted, setHasMounted] = useState(false)
 
   useEffect(() => {
-    setHasMounted(true)
+    // Add a small delay to ensure DOM is fully rendered
+    const timer = setTimeout(() => {
+      setHasMounted(true)
+    }, 100)
+
+    return () => clearTimeout(timer)
   }, [])
 
   if (!hasMounted) {
     return fallback
   }
 
-  return children
+  return (
+    <div suppressHydrationWarning={true}>
+      {children}
+    </div>
+  )
 }
