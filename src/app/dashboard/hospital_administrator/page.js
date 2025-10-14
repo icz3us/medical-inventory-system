@@ -97,13 +97,13 @@ export default function HospitalAdministratorDashboard() {
       id: `ITEM${Math.random().toString(36).substr(2, 6).toUpperCase()}`, // Generate unique ID
       name: formData.name,
       description: formData.description,
-      quantity: parseInt(formData.quantity),
+      quantity: parseInt(formData.quantity) || 0,
       category: formData.category,
       unit: formData.unit,
       expiry_date: formData.expiry_date,
       supplier: formData.supplier,
-      cost_per_unit: parseFloat(formData.cost_per_unit),
-      min_threshold: parseInt(formData.quantity) * 0.2, // Set default threshold
+      cost_per_unit: parseFloat(formData.cost_per_unit) || 0,
+      min_threshold: Math.round(parseInt(formData.quantity) * 0.2), // Set default threshold
       created_at: new Date().toISOString()
     }
 
@@ -161,12 +161,12 @@ export default function HospitalAdministratorDashboard() {
     const updates = {
       name: formData.name,
       description: formData.description,
-      quantity: parseInt(formData.quantity),
+      quantity: parseInt(formData.quantity) || 0,
       category: formData.category,
       unit: formData.unit,
       expiry_date: formData.expiry_date,
       supplier: formData.supplier,
-      cost_per_unit: parseFloat(formData.cost_per_unit)
+      cost_per_unit: parseFloat(formData.cost_per_unit) || 0
     }
 
     try {

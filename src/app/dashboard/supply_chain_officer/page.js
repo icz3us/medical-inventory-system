@@ -154,7 +154,7 @@ export default function SupplyChainOfficerDashboard() {
       expiry_date: formData.expiry_date,
       supplier: formData.supplier,
       cost_per_unit: parseFloat(formData.cost_per_unit),
-      min_threshold: parseInt(formData.min_threshold),
+      min_threshold: parseInt(formData.min_threshold) || Math.round(parseInt(formData.quantity) * 0.2),
       created_at: new Date().toISOString()
     }
 
@@ -216,9 +216,9 @@ export default function SupplyChainOfficerDashboard() {
         ? {
             ...item,
             ...formData,
-            quantity: parseInt(formData.quantity),
-            cost_per_unit: parseFloat(formData.cost_per_unit),
-            min_threshold: parseInt(formData.min_threshold)
+            quantity: parseInt(formData.quantity) || 0,
+            cost_per_unit: parseFloat(formData.cost_per_unit) || 0,
+            min_threshold: parseInt(formData.min_threshold) || 0
           }
         : item
     )
